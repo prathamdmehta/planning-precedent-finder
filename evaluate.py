@@ -1,9 +1,9 @@
-"""Is search by meaning really better than search by words? Find out.
+"""Which search mode finds the most useful cases? Find out.
 
     uv run evaluate.py label   you judge results, one key at a time (y / n)
-    uv run evaluate.py score   compares the two modes using your answers
+    uv run evaluate.py score   compares the modes using your answers
 
-Both modes' top 10 are mixed together and shuffled, so you can't tell which mode
+Every mode's top 10 is mixed together and shuffled, so you can't tell which mode
 found a case. Answers are saved to eval/labels.csv as you go. Stop any time.
 """
 import csv
@@ -17,7 +17,7 @@ from search import find_similar, has_embeddings
 
 LABELS = Path(__file__).parent / "eval/labels.csv"
 FIELDS = ["query", "authority", "app_number", "relevant"]
-MODES = ["words", "meaning"]
+MODES = ["words", "meaning", "both"]
 TOP = 10
 KM = 5
 
@@ -93,20 +93,20 @@ def label(conn):
 def score(conn):
     labels = read_labels()
     totals, counted = dict.fromkeys(MODES, 0), 0
-    print(f"Useful cases in the top {TOP}\n\n{'':<38}{'words':>7}{'meaning':>9}")
+    print(f"Useful cases in the top {TOP}\n\n{'':<38}" + "".join(f"{mode:>9}" for mode in MODES))
     for query in QUERIES:
         found = {mode: [key(query, c) for c in top_cases(conn, query, mode)] for mode in MODES}
         if any(k not in labels for keys in found.values() for k in keys):
             continue  # only fully labelled searches, or the comparison isn't fair
         hits = {mode: sum(labels[k] for k in keys) for mode, keys in found.items()}
-        print(f"{query:<38}{hits['words']:>7}{hits['meaning']:>9}")
+        print(f"{query:<38}" + "".join(f"{hits[mode]:>9}" for mode in MODES))
         counted += 1
         for mode in MODES:
             totals[mode] += hits[mode]
     if not counted:
         raise SystemExit("\nNo search is fully labelled yet. Run: uv run evaluate.py label")
     print(f"\n{f'Average over {counted} searches':<38}"
-          f"{totals['words'] / counted:>7.1f}{totals['meaning'] / counted:>9.1f}")
+          + "".join(f"{totals[mode] / counted:>9.1f}" for mode in MODES))
 
 
 def main():

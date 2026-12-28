@@ -3,8 +3,8 @@ const MESSAGES = {
 };
 
 export async function fetchSimilar({ text, lat, lng, km, mode }, signal) {
-  // By meaning, every case is ranked, so a short list keeps out weak matches.
-  const limit = mode === "meaning" ? 30 : 100;
+  // Matching by meaning ranks every case, so a short list keeps out weak ones.
+  const limit = mode === "words" ? 100 : 30;
   const params = new URLSearchParams({ text, lat, lng, km, mode, limit });
   const response = await fetch(`/precedents?${params}`, { signal });
   if (response.status === 503) {

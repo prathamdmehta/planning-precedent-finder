@@ -1,7 +1,7 @@
 """Find similar past applications near a point, from the terminal.
 
     uv run nearby.py "two storey extension"
-    uv run nearby.py "one storey extension" --mode meaning
+    uv run nearby.py "one storey extension" --mode words
     uv run nearby.py "attic dormer" --lat 53.2238 --lng -6.6684 --km 3
 
 The default point is Maynooth.
@@ -18,18 +18,18 @@ def main():
     parser.add_argument("--lat", type=float, default=53.3813)
     parser.add_argument("--lng", type=float, default=-6.5918)
     parser.add_argument("--km", type=float, default=2)
-    parser.add_argument("--mode", choices=["words", "meaning"], default="words")
+    parser.add_argument("--mode", choices=["words", "meaning", "both"], default="both")
     args = parser.parse_args()
 
     with connect() as conn:
-        if args.mode == "meaning" and not has_embeddings(conn):
+        if args.mode != "words" and not has_embeddings(conn):
             raise SystemExit("No embeddings yet. Run: uv run embed.py")
         found = find_similar(conn, args.text, args.lat, args.lng, args.km,
                              limit=100 if args.mode == "words" else 30, mode=args.mode)
     if not found["total"]:
         raise SystemExit("No decided applications match. Try other words or a bigger --km.")
 
-    how = "contain the words" if args.mode == "words" else "are the closest in meaning to"
+    how = "contain the words" if args.mode == "words" else "are the best matches for"
     print(f'{found["total"]} decided applications {how} "{args.text}" within {args.km:g} km')
     print(f'  {found["granted"]} granted, {found["refused"]} refused (after any appeal)')
     if found["median_days"] is not None:

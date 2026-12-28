@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi[standard]>=0.162.5",
+    "fastembed>=0.9.1",
     "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.1",
 ]

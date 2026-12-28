@@ -58,7 +58,7 @@ function Case({ item, open, onSelect }) {
 
 export default function Results({ query, result, error, loading, selected, onSelect, onMode }) {
   const near = query.place ?? "your point";
-  const byMeaning = query.mode === "meaning";
+  const wordsOnly = query.mode === "words";
 
   return (
     <section className="results" aria-busy={loading}>
@@ -69,7 +69,7 @@ export default function Results({ query, result, error, loading, selected, onSel
           <>
             <h2>No decided cases match near {near}</h2>
             <p>
-              Try {byMeaning ? "" : "fewer words, such as “attic”, or "}a wider
+              Try {wordsOnly && "fewer words, such as “attic”, or "}a wider
               distance. This covers County Kildare since 2017.
             </p>
           </>
@@ -78,9 +78,9 @@ export default function Results({ query, result, error, loading, selected, onSel
           <>
             <h2>
               {result.granted.toLocaleString("en-IE")} of{" "}
-              {result.mode === "meaning"
-                ? `the ${result.total} most similar cases`
-                : `${plural(result.total, "case")} with these words`}{" "}
+              {result.mode === "words"
+                ? `${plural(result.total, "case")} with these words`
+                : `the ${result.total} most similar cases`}{" "}
               granted, {result.refused} refused
             </h2>
             <p>
@@ -98,9 +98,9 @@ export default function Results({ query, result, error, loading, selected, onSel
           </>
         )}
         <p>
-          Matching {byMeaning ? "by meaning" : "exact words"}.{" "}
-          <button className="switch" onClick={() => onMode(byMeaning ? "words" : "meaning")}>
-            {byMeaning ? "Match exact words instead" : "Match by meaning instead"}
+          Matching {wordsOnly ? "exact words only" : "words and meaning"}.{" "}
+          <button className="switch" onClick={() => onMode(wordsOnly ? "both" : "words")}>
+            {wordsOnly ? "Match meaning too" : "Match exact words only"}
           </button>
         </p>
       </div>

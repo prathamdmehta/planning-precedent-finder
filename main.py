@@ -57,7 +57,7 @@ class Case(BaseModel):
 
 
 class SearchResult(BaseModel):
-    mode: Literal["words", "meaning"]
+    mode: Literal["words", "meaning", "both"]
     total: int
     granted: int
     refused: int
@@ -73,9 +73,9 @@ def precedents(
     lng: Annotated[float, Query(ge=-11, le=-5)],
     km: Annotated[float, Query(gt=0, le=20)] = 2,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
-    mode: Literal["words", "meaning"] = "words",
+    mode: Literal["words", "meaning", "both"] = "both",
 ) -> SearchResult:
     """Decided applications near a point that match the text, best match first."""
-    if mode == "meaning" and not has_embeddings(conn):
+    if mode != "words" and not has_embeddings(conn):
         raise HTTPException(503, "Search by meaning isn't set up yet. Run: uv run embed.py")
     return find_similar(conn, text, lat, lng, km, limit, mode)
