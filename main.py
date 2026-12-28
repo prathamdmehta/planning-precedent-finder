@@ -1,0 +1,81 @@
+"""The web API.
+
+    uv run fastapi dev main.py
+
+Then open http://127.0.0.1:8000/docs
+"""
+from contextlib import asynccontextmanager
+from datetime import date
+from typing import Annotated, Literal
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from psycopg_pool import ConnectionPool
+from pydantic import BaseModel
+
+from database import DATABASE_URL
+from search import find_similar, has_embeddings
+
+
+@asynccontextmanager
+async def lifespan(app):
+    """Open a few database connections at startup and share them."""
+    with ConnectionPool(DATABASE_URL, min_size=1, max_size=5, timeout=5,
+                        check=ConnectionPool.check_connection) as pool:
+        app.state.pool = pool
+        yield
+
+
+app = FastAPI(title="Planning precedent finder", lifespan=lifespan)
+
+
+def get_conn(request: Request):
+    """Lend one connection to a request, then take it back."""
+    with request.app.state.pool.connection() as conn:
+        yield conn
+
+
+@app.exception_handler(psycopg.OperationalError)
+def database_down(request, exc):
+    return JSONResponse({"detail": "The database isn't running. Start it with: docker compose up -d"}, status_code=503)
+
+
+class Case(BaseModel):
+    id: int
+    authority: str
+    app_number: str
+    outcome: Literal["granted", "refused"]
+    description: str
+    address: str | None
+    received_date: date | None
+    days_to_decision: int | None
+    distance_m: int
+    lat: float
+    lng: float
+    source_url: str | None
+
+
+class SearchResult(BaseModel):
+    mode: Literal["words", "meaning"]
+    total: int
+    granted: int
+    refused: int
+    median_days: int | None
+    cases: list[Case]
+
+
+@app.get("/precedents")
+def precedents(
+    conn: Annotated[psycopg.Connection, Depends(get_conn)],
+    text: Annotated[str, Query(min_length=3, max_length=200)],
+    lat: Annotated[float, Query(ge=51, le=56)],
+    lng: Annotated[float, Query(ge=-11, le=-5)],
+    km: Annotated[float, Query(gt=0, le=20)] = 2,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    mode: Literal["words", "meaning"] = "words",
+) -> SearchResult:
+    """Decided applications near a point that match the text, best match first."""
+    if mode == "meaning" and not has_embeddings(conn):
+        raise HTTPException(503, "Search by meaning isn't set up yet. Run: uv run embed.py")
+    return find_similar(conn, text, lat, lng, km, limit, mode)

@@ -1,0 +1,190 @@
+/* Yellow is the colour of an Irish site notice for a repeat application. */
+:root {
+  --notice: #ffd91a;
+  --ink: #102a43;
+  --quiet: #486581;
+  --rule: #d3dce6;
+  --granted: #0b6b8a;
+  --refused: #b42318;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 400 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
+}
+
+h1, h2, p, ul { margin: 0; padding: 0; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- Search, written like a site notice ---------- */
+
+.notice { background: var(--notice); padding: 1.5rem 2rem 1.75rem; }
+.notice h1 { font-size: 1rem; font-weight: 600; }
+
+.notice form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  margin-top: 0.5rem;
+}
+
+.sentence {
+  font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem);
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1.5;
+}
+
+.sentence input,
+.sentence select {
+  max-width: 100%;
+  padding: 0 0.1em;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  height: 1.35em;
+  line-height: 1.2;
+  vertical-align: baseline;
+  font-stretch: inherit;
+}
+.sentence input { width: 11.5em; }
+.sentence select { cursor: pointer; }
+.sentence option { font-size: 1rem; background: #fff; }
+
+.notice button {
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.notice button:hover { background: #000; }
+
+/* ---------- Results beside the map ---------- */
+
+/* Fill the window exactly: the list scrolls, the map stays put. */
+#root { display: flex; flex-direction: column; height: 100dvh; }
+main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(22rem, 34rem) 1fr;
+  min-height: 0;
+}
+
+.results { overflow-y: auto; transition: opacity 0.15s; }
+.results[aria-busy="true"] { opacity: 0.55; }
+
+.summary { padding: 1.5rem 2rem; display: grid; gap: 0.5rem; }
+.summary h2 { font-size: 1.5rem; line-height: 1.25; font-stretch: 90%; }
+.caution { color: var(--quiet); font-size: 0.9375rem; }
+.switch {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.problem { padding-left: 1rem; border-left: 4px solid var(--refused); }
+
+.cases { list-style: none; }
+.case { border-top: 1px solid var(--rule); scroll-margin: 1rem; }
+.case.open { background: #f0f4f8; }
+
+.case-toggle {
+  display: grid;
+  grid-template-columns: 4.75rem 1fr auto;
+  gap: 0.125rem 0.75rem;
+  width: 100%;
+  padding: 0.875rem 2rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.case-toggle:hover { background: #f0f4f8; }
+.case-toggle:focus-visible { outline-offset: -3px; }
+
+.outcome { font-weight: 700; }
+.outcome.granted { color: var(--granted); }
+.outcome.refused { color: var(--refused); }
+.where { font-weight: 600; overflow-wrap: anywhere; }
+.distance { color: var(--quiet); white-space: nowrap; }
+
+.description {
+  grid-column: 2 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.open .description { display: block; }
+.details { padding: 0 2rem 1rem 7.5rem; font-size: 0.9375rem; }
+
+footer {
+  padding: 1rem 2rem 2rem;
+  border-top: 1px solid var(--rule);
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* ---------- Map ---------- */
+
+.map { position: relative; isolation: isolate; }
+.leaflet-container { height: 100%; font: inherit; cursor: crosshair; }
+
+.pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  color: #fff;
+  font: 700 18px/0.7 system-ui, sans-serif;
+}
+.pin.granted { background: var(--granted); border-radius: 50%; }
+.pin.refused { background: var(--refused); }
+.pin.selected { border-color: var(--ink); box-shadow: 0 0 0 3px var(--notice); }
+
+.map-key {
+  position: absolute;
+  bottom: 1.75rem;
+  left: 1rem;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.75rem;
+  background: #fff;
+  font-size: 0.875rem;
+}
+.map-key .pin { width: 16px; height: 16px; }
+.map-key .pin.refused { margin-left: 0.5rem; }
+.map-tip { margin-left: 0.5rem; color: var(--quiet); }
+
+@media (max-width: 52rem) {
+  .notice { padding: 1.25rem 1rem 1.5rem; }
+  .notice button { width: 100%; }
+  #root { height: auto; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .results { overflow: visible; }
+  .map { order: -1; height: 45vh; }
+  .summary { padding: 1.25rem 1rem; }
+  .case-toggle { padding: 0.875rem 1rem; }
+  .details { padding: 0 1rem 1rem; }
+  footer { padding: 1rem 1rem 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results { transition: none; }
+}

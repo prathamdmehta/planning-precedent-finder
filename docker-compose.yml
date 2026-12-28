@@ -1,0 +1,16 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    environment:
+      POSTGRES_USER: planning
+      POSTGRES_PASSWORD: planning   # local development only
+      POSTGRES_DB: planning
+    ports:
+      - "127.0.0.1:5433:5432"       # 5433, so it can't clash with another Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
