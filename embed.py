@@ -1,8 +1,8 @@
-"""Give every application an embedding, so it can be searched by meaning.
+"""Give every searchable case an embedding, so it can be found by meaning.
 
     uv run embed.py
 
-Only does applications that are new or whose description changed. You can stop
+Only does cases that are new or whose description changed. You can stop
 it with Ctrl+C and run it again: it carries on where it left off.
 """
 import time
@@ -14,7 +14,7 @@ from model import MODEL, embed_descriptions
 CHUNK = 512
 
 TODO = """
-FROM applications a
+FROM searchable a
 LEFT JOIN embeddings e ON e.application_id = a.id
 WHERE e.application_id IS NULL
    OR e.model <> %(model)s

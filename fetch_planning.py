@@ -1,10 +1,10 @@
-"""Download Irish planning applications for one council and check their quality.
+"""Download Irish planning applications and check their quality.
 
-    python fetch_planning.py                      # Kildare
-    python fetch_planning.py --authority "Meath"
+    uv run fetch_planning.py Kildare
+    uv run fetch_planning.py Dublin "South Dublin" Fingal "Dun Laoghaire"
 
-Needs Python 3.9+ and nothing else. Writes to ./data:
-    <council>.csv          cleaned rows, one per application
+Give the start of each council's name. For each one it writes to ./data:
+    <council>.csv          cleaned rows
     <council>_report.txt   the quality report that is also printed
 
 Source: National Planning Applications, Department of Housing (data.gov.ie),
@@ -22,6 +22,8 @@ import urllib.request
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from cleaning import application_kind, normalise_decision
 
 API = ("https://services.arcgis.com/NzlPQPKn5QF9v2US/arcgis/rest/services/"
        "IrishPlanningApplications/FeatureServer/0/query")
@@ -45,7 +47,7 @@ FIELDS = {
     "LinkAppDetails": "source_url",
 }
 DATES = {"received_date", "decision_date", "fi_request_date"}
-COLUMNS = [*FIELDS.values(), "decision_norm", "days_to_decision", "lat", "lng"]
+COLUMNS = [*FIELDS.values(), "kind", "decision_norm", "days_to_decision", "lat", "lng"]
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -93,21 +95,6 @@ def to_date(ms):
     return None if ms is None else (EPOCH + timedelta(milliseconds=ms)).date()
 
 
-def normalise_decision(raw):
-    text = (raw or "").strip().upper()
-    if text in {"", "N/A", "NA"}:
-        return "none"
-    if "REFUS" in text:
-        return "refused"
-    if "INVALID" in text:
-        return "invalid"
-    if "WITHDRAW" in text:
-        return "withdrawn"
-    if "CONDITIONAL" in text or "GRANT" in text:
-        return "granted"
-    return "other"  # look at these by hand rather than guessing
-
-
 def clean(feature):
     row = {ours: feature["attributes"].get(api) for api, ours in FIELDS.items()}
     for key, value in row.items():
@@ -117,6 +104,7 @@ def clean(feature):
             row[key] = re.sub(r"\s+", " ", value).strip() or None
     point = feature.get("geometry") or {}
     row["lng"], row["lat"] = point.get("x"), point.get("y")
+    row["kind"] = application_kind(row["app_type"], row["decision_raw"])
     row["decision_norm"] = normalise_decision(row["decision_raw"])
     start, end = row["received_date"], row["decision_date"]
     row["days_to_decision"] = (end - start).days if start and end else None
@@ -133,7 +121,9 @@ def report(rows, expected):
         return (r["lat"] is not None and r["lng"] is not None
                 and 51 < r["lat"] < 56 and -11 < r["lng"] < -5)
 
-    decided = [r for r in rows if r["decision_norm"] in {"granted", "refused"}]
+    decided = [r for r in rows 
+               if r["kind"] == "permission"
+               and r["decision_norm"] in {"granted", "refused", "split"}]
     usable = [r for r in decided if r["description"] and on_map(r)]
     keys = Counter((r["authority"], r["app_number"]) for r in rows)
     days = [r["days_to_decision"] for r in decided
@@ -145,7 +135,7 @@ def report(rows, expected):
            "Completeness",
            line("has description", sum(bool(r["description"]) for r in rows)),
            line("has location in Ireland", sum(map(on_map, rows))),
-           line("has granted/refused decision", len(decided)),
+           line("permission with a decision", len(decided)),
            line("USABLE (all three)", len(usable)),
            line("has floor area above 0",
                 sum((r["floor_area"] or 0) > 0 for r in rows)),
@@ -170,33 +160,24 @@ def report(rows, expected):
     return "\n".join(out)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--authority", default="Kildare",
-                        help="start of the council name (default: Kildare)")
-    parser.add_argument("--out", default="data", type=Path)
-    parser.add_argument("--page-size", default=1000, type=int)
-    parser.add_argument("--url", default=API, help=argparse.SUPPRESS)
-    args = parser.parse_args()
-
-    expected = get_json(args.url, {"where": where_clause(args.authority),
-                                   "returnCountOnly": "true",
-                                   "f": "json"})["count"]
+def fetch(authority, out, url, page_size):
+    expected = get_json(url, {"where": where_clause(authority),
+                              "returnCountOnly": "true", "f": "json"})["count"]
     if not expected:
-        raise SystemExit(f"No applications found for '{args.authority}'.")
-    print(f"{expected:,} applications to download...")
+        raise SystemExit(f"No applications found for '{authority}'.")
+    print(f"\n{authority}: {expected:,} applications to download...", flush=True)
 
     rows = []
-    for feature in download(args.url, args.authority, args.page_size):
+    for feature in download(url, authority, page_size):
         rows.append(clean(feature))
-        if len(rows) % 1000 == 0:
-            print(f"  {len(rows):,}")
+        if len(rows) % 5000 == 0:
+            print(f"  {len(rows):,}", flush=True)
     if not rows:
         raise SystemExit("The API returned a count but no rows. Try again later.")
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    name = re.sub(r"\W+", "_", args.authority.lower()).strip("_")
-    csv_path = args.out / f"{name}.csv"
+    out.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"\W+", "_", authority.lower()).strip("_")
+    csv_path = out / f"{name}.csv"
     # utf-8-sig so Excel shows Irish fadas correctly
     with csv_path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS)
@@ -204,10 +185,22 @@ def main():
         writer.writerows(rows)
 
     text = report(rows, expected)
-    (args.out / f"{name}_report.txt").write_text(text, encoding="utf-8")
+    (out / f"{name}_report.txt").write_text(text, encoding="utf-8")
     print(f"\n{text}\n\nSaved {csv_path}")
     if len(rows) != expected:
         print("WARNING: row count differs from the API's count. Run it again.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("authorities", nargs="+", metavar="council",
+                        help="start of a council's name, such as Kildare")
+    parser.add_argument("--out", default=Path(__file__).parent / "data", type=Path)
+    parser.add_argument("--page-size", default=1000, type=int)
+    parser.add_argument("--url", default=API, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    for authority in args.authorities:
+        fetch(authority, args.out, args.url, args.page_size)
 
 
 if __name__ == "__main__":

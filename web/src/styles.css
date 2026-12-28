@@ -6,6 +6,7 @@
   --rule: #d3dce6;
   --granted: #0b6b8a;
   --refused: #b42318;
+  --split: #7a4d00;
 }
 
 * { box-sizing: border-box; }
@@ -56,7 +57,7 @@ button, input, select { font: inherit; color: inherit; }
   vertical-align: baseline;
   font-stretch: inherit;
 }
-.sentence input { width: 11.5em; }
+.sentence input { width: 10.5em; }
 .sentence select { cursor: pointer; }
 .sentence option { font-size: 1rem; background: #fff; }
 
@@ -87,6 +88,8 @@ main {
 .summary { padding: 1.5rem 2rem; display: grid; gap: 0.5rem; }
 .summary h2 { font-size: 1.5rem; line-height: 1.25; font-stretch: 90%; }
 .caution { color: var(--quiet); font-size: 0.9375rem; }
+.refused-only { width: fit-content; cursor: pointer; }
+.refused-only input { width: 1.1rem; height: 1.1rem; accent-color: var(--ink); vertical-align: -0.15em; }
 .switch {
   padding: 0;
   border: 0;
@@ -117,6 +120,7 @@ main {
 .outcome { font-weight: 700; }
 .outcome.granted { color: var(--granted); }
 .outcome.refused { color: var(--refused); }
+.outcome.split { color: var(--split); }
 .where { font-weight: 600; overflow-wrap: anywhere; }
 .distance { color: var(--quiet); white-space: nowrap; }
 
@@ -152,6 +156,7 @@ footer {
 }
 .pin.granted { background: var(--granted); border-radius: 50%; }
 .pin.refused { background: var(--refused); }
+.pin.split { background: var(--split); border-radius: 4px; }
 .pin.selected { border-color: var(--ink); box-shadow: 0 0 0 3px var(--notice); }
 
 .map-key {
@@ -169,7 +174,7 @@ footer {
   font-size: 0.875rem;
 }
 .map-key .pin { width: 16px; height: 16px; }
-.map-key .pin.refused { margin-left: 0.5rem; }
+.map-key .pin:not(:first-child) { margin-left: 0.5rem; }
 .map-tip { margin-left: 0.5rem; color: var(--quiet); }
 
 @media (max-width: 52rem) {

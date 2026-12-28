@@ -6,7 +6,7 @@ import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "r
 function icon(outcome, selected) {
   return L.divIcon({
     className: `pin ${outcome}${selected ? " selected" : ""}`,
-    html: outcome === "refused" ? "×" : "",
+    html: { refused: "×", split: "÷" }[outcome] ?? "",
     iconSize: selected ? [26, 26] : [16, 16],
   });
 }
@@ -60,7 +60,7 @@ export default function CaseMap({ query, cases, selected, onSelect, onMove }) {
             icon={icon(item.outcome, item.id === selected)}
             // Refusals are rarer, so keep them on top of the grants.
             zIndexOffset={
-              item.id === selected ? 2000 : item.outcome === "refused" ? 1000 : 0
+              item.id === selected ? 2000 : item.outcome === "granted" ? 0 : 1000
             }
             title={`${item.outcome}: ${item.address ?? item.app_number}`}
             eventHandlers={{ click: () => onSelect(item.id) }}
@@ -70,6 +70,7 @@ export default function CaseMap({ query, cases, selected, onSelect, onMove }) {
       <p className="map-key">
         <span className="pin granted" /> Granted
         <span className="pin refused">×</span> Refused
+        <span className="pin split">÷</span> Split
         <span className="map-tip">Click the map to search from there</span>
       </p>
     </section>

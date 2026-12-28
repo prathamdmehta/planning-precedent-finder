@@ -19,19 +19,22 @@ def main():
     parser.add_argument("--lng", type=float, default=-6.5918)
     parser.add_argument("--km", type=float, default=2)
     parser.add_argument("--mode", choices=["words", "meaning", "both"], default="both")
+    parser.add_argument("--refused", action="store_true", help="only refused cases")
     args = parser.parse_args()
 
     with connect() as conn:
         if args.mode != "words" and not has_embeddings(conn):
             raise SystemExit("No embeddings yet. Run: uv run embed.py")
         found = find_similar(conn, args.text, args.lat, args.lng, args.km,
-                             limit=100 if args.mode == "words" else 30, mode=args.mode)
+                             limit=100 if args.mode == "words" else 30, mode=args.mode,
+                             refused_only=args.refused)
     if not found["total"]:
         raise SystemExit("No decided applications match. Try other words or a bigger --km.")
 
     how = "contain the words" if args.mode == "words" else "are the best matches for"
     print(f'{found["total"]} decided applications {how} "{args.text}" within {args.km:g} km')
-    print(f'  {found["granted"]} granted, {found["refused"]} refused (after any appeal)')
+    print(f'  {found["granted"]} granted, {found["refused"]} refused, '
+          f'{found["split"]} split (after any appeal)')
     if found["median_days"] is not None:
         print(f'  median council decision time: {found["median_days"]} days')
     print("\nBest 5:")

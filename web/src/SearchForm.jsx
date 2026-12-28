@@ -58,8 +58,12 @@ export default function SearchForm({ query, onSearch }) {
             {query.place === null && (
               <option value={ON_MAP}>my point on the map</option>
             )}
-            {PLACES.map((p) => (
-              <option key={p.name}>{p.name}</option>
+            {["Kildare", "Dublin"].map((county) => (
+              <optgroup key={county} label={county}>
+                {PLACES.filter((p) => p.county === county).map((p) => (
+                  <option key={p.name}>{p.name}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </p>

@@ -13,6 +13,8 @@ function distance(metres) {
   return metres < 1000 ? `${metres} m away` : `${(metres / 1000).toFixed(1)} km away`;
 }
 
+const OUTCOMES = { granted: "Granted", refused: "Refused", split: "Split" };
+
 // Council text often starts mid-sentence and has spaces before commas.
 function tidy(text) {
   const clean = (text ?? "").replace(/\s+,/g, ",").trim();
@@ -34,7 +36,7 @@ function Case({ item, open, onSelect }) {
         onClick={() => onSelect(open ? null : item.id)}
       >
         <span className={`outcome ${item.outcome}`}>
-          {item.outcome === "granted" ? "Granted" : "Refused"}
+          {OUTCOMES[item.outcome]}
         </span>
         <span className="where">{tidy(item.address) || "No address given"}</span>
         <span className="distance">{distance(item.distance_m)}</span>
@@ -42,13 +44,17 @@ function Case({ item, open, onSelect }) {
       </button>
       {open && (
         <p className="details">
+          {item.outcome === "split" && "Part of this was granted and part refused. "}
           {item.received_date && `Applied ${day.format(new Date(item.received_date))}. `}
           {item.days_to_decision !== null &&
             `The council decided in ${plural(item.days_to_decision, "day")}. `}
-          {item.source_url && (
+          {item.source_url ? (
             <a href={item.source_url} target="_blank" rel="noreferrer">
               Open council file {item.app_number}
             </a>
+          ) : (
+            // Dublin City and Dún Laoghaire publish no links.
+            `Search for ${item.app_number} on the ${item.authority} website.`
           )}
         </p>
       )}
@@ -56,8 +62,23 @@ function Case({ item, open, onSelect }) {
   );
 }
 
-export default function Results({ query, result, error, loading, selected, onSelect, onMode }) {
-  const near = query.place ?? "your point";
+function headline({ mode, refused_only, total, granted, refused, split }) {
+  if (refused_only) {
+    return mode === "words"
+      ? `${plural(total, "refused case")} with these words`
+      : `The ${total} most similar refused cases`;
+  }
+  const cases =
+    mode === "words"
+      ? `${plural(total, "case")} with these words`
+      : `the ${total} most similar cases`;
+  const splits = split ? `, ${split.toLocaleString("en-IE")} split` : "";
+  return `${granted.toLocaleString("en-IE")} of ${cases} granted, ${refused.toLocaleString("en-IE")} refused${splits}`;
+}
+
+export default function Results({ query, result, error, loading, selected, onSelect, onChange }) {
+  const shown = result?.query ?? query; // the search these results answer
+  const near = shown.place ?? "your point";
   const wordsOnly = query.mode === "words";
 
   return (
@@ -67,24 +88,21 @@ export default function Results({ query, result, error, loading, selected, onSel
         {!error && !result && <p>Searching…</p>}
         {result && result.total === 0 && (
           <>
-            <h2>No decided cases match near {near}</h2>
+            <h2>
+              No {shown.refusedOnly ? "refused" : "decided"} cases match near {near}
+            </h2>
             <p>
               Try {wordsOnly && "fewer words, such as “attic”, or "}a wider
-              distance. This covers County Kildare since 2017.
+              distance. This covers Kildare
+              and Dublin since 2016.
             </p>
           </>
         )}
         {result && result.total > 0 && (
           <>
-            <h2>
-              {result.granted.toLocaleString("en-IE")} of{" "}
-              {result.mode === "words"
-                ? `${plural(result.total, "case")} with these words`
-                : `the ${result.total} most similar cases`}{" "}
-              granted, {result.refused} refused
-            </h2>
+            <h2>{headline(result)}</h2>
             <p>
-              Within {query.km} km of {near}, after any appeal.
+              Within {shown.km} km of {near} since 2016, after any appeal.
               {result.median_days !== null &&
                 ` The council typically took ${plural(result.median_days, "day")} to decide.`}
             </p>
@@ -99,10 +117,18 @@ export default function Results({ query, result, error, loading, selected, onSel
         )}
         <p>
           Matching {wordsOnly ? "exact words only" : "words and meaning"}.{" "}
-          <button className="switch" onClick={() => onMode(wordsOnly ? "both" : "words")}>
+          <button className="switch" onClick={() => onChange({ mode: wordsOnly ? "both" : "words" })}>
             {wordsOnly ? "Match meaning too" : "Match exact words only"}
           </button>
         </p>
+        <label className="refused-only">
+          <input
+            type="checkbox"
+            checked={query.refusedOnly}
+            onChange={(event) => onChange({ refusedOnly: event.target.checked })}
+          />{" "}
+          Show refused cases only
+        </label>
       </div>
       <ul className="cases">
         {result?.cases.map((item) => (

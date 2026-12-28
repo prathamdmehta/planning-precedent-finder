@@ -17,6 +17,7 @@ export default function App() {
     lng: maynooth.lng,
     km: 2,
     mode: "both", // words and meaning; or just "words"
+    refusedOnly: false,
   });
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -32,7 +33,9 @@ export default function App() {
     setSelected(null);
     fetchSimilar(query, controller.signal)
       .then((data) => {
-        setResult(data);
+        // Keep the search with its answer: while the next one loads, the old
+        // results must not appear under the new place name.
+        setResult({ ...data, query });
         setLoading(false);
       })
       .catch((problem) => {
@@ -62,7 +65,7 @@ export default function App() {
           loading={loading}
           selected={selected}
           onSelect={setSelected}
-          onMode={(mode) => setQuery({ ...query, mode })}
+          onChange={(change) => setQuery({ ...query, ...change })}
         />
         <CaseMap
           query={query}

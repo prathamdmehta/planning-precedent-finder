@@ -11,8 +11,7 @@ CREATE TABLE IF NOT EXISTS applications (
     app_type        text,
     status          text,
     decision_raw    text,             -- exactly what the council published
-    decision_norm   text NOT NULL CHECK (decision_norm IN
-                      ('granted', 'refused', 'none', 'invalid', 'withdrawn', 'other')),
+    decision_norm   text NOT NULL,    -- our shared label for it, see cleaning.py
     floor_area      double precision,
     received_date   date,
     decision_date   date,
@@ -32,24 +31,23 @@ CREATE INDEX IF NOT EXISTS applications_search_idx ON applications USING gin (se
 -- An application can have several appeals, so they get their own table.
 CREATE TABLE IF NOT EXISTS appeals (
     application_id  bigint NOT NULL REFERENCES applications (id) ON DELETE CASCADE,
-    decision        text NOT NULL,
+    decision        text NOT NULL,    -- exactly what was published
     PRIMARY KEY (application_id, decision)
 );
 
--- What finally happened, after any appeal.
-CREATE OR REPLACE VIEW application_outcomes AS
-SELECT a.id AS application_id,
-       CASE
-           WHEN p.refused AND p.granted THEN 'unclear'
-           WHEN p.refused               THEN 'refused'
-           WHEN p.granted               THEN 'granted'
-           ELSE a.decision_norm         -- no appeal, or it was withdrawn/dismissed
-       END AS outcome
-FROM applications a
-LEFT JOIN (
-    SELECT application_id,
-           bool_or(decision = 'REFUSED')                    AS refused,
-           bool_or(decision IN ('CONDITIONAL', 'MODIFIED')) AS granted
-    FROM appeals
-    GROUP BY application_id
-) p ON p.application_id = a.id;
+-- Added for Dublin. ALTER, so that an existing database gets them too.
+ALTER TABLE applications DROP CONSTRAINT IF EXISTS applications_decision_norm_check;
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS kind    text;  -- permission, more_time or other
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS outcome text;  -- what finally happened, after any appeal
+ALTER TABLE appeals      ADD COLUMN IF NOT EXISTS effect  text;  -- what the appeal changed, see cleaning.py
+DROP VIEW IF EXISTS application_outcomes;  -- replaced by the outcome column
+
+-- The cases people can search: real permissions with a real answer.
+-- Only since 2016, because some councils' data goes back to the 1990s, and those
+-- decisions followed older planning rules.
+CREATE OR REPLACE VIEW searchable AS
+SELECT id, authority, app_number, description, address, outcome,
+       received_date, decision_date, source_url, geom, search
+FROM applications
+WHERE kind = 'permission' AND outcome IN ('granted', 'refused', 'split')
+  AND received_date >= DATE '2016-01-01';

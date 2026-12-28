@@ -11,36 +11,50 @@ from psycopg.rows import dict_row
 
 from model import embed_query
 
-CASES = """
-WITH here AS (
-    SELECT ST_Transform(ST_SetSRID(ST_MakePoint(%(lng)s, %(lat)s), 4326),
-                        2157) AS point
-)
-SELECT a.id, a.authority, a.app_number, o.outcome, a.description, a.address,
-       a.received_date, a.decision_date - a.received_date AS days_to_decision,
-       round(ST_Distance(a.geom, here.point))::int AS distance_m,
-       ST_Y(ST_Transform(a.geom, 4326)) AS lat,
-       ST_X(ST_Transform(a.geom, 4326)) AS lng,
-       a.source_url
-FROM applications a
-CROSS JOIN here
-JOIN application_outcomes o ON o.application_id = a.id
-{join}
-WHERE ST_DWithin(a.geom, here.point, %(metres)s)
-  AND a.app_type IS DISTINCT FROM 'EXTENSION OF DURATION'  -- more time, not a new build
-  AND o.outcome IN ('granted', 'refused')
-"""
+HERE = "ST_Transform(ST_SetSRID(ST_MakePoint(%(lng)s, %(lat)s), 4326), 2157)"
+WORDS = "websearch_to_tsquery('english', %(text)s)"
+# Some dates in the data are wrong, so ignore impossible waits.
+DAYS = """CASE WHEN c.decision_date - c.received_date BETWEEN 0 AND 3650
+               THEN c.decision_date - c.received_date END"""
 
-BY_WORDS = CASES.format(join="") + """
-  AND a.search @@ websearch_to_tsquery('english', %(text)s)
-ORDER BY ts_rank(a.search, websearch_to_tsquery('english', %(text)s), 1) DESC,
-         ST_Distance(a.geom, here.point), a.id
+NEARBY = f"""
+WHERE ST_DWithin(c.geom, {HERE}, %(metres)s)
+  AND (NOT %(refused_only)s OR c.outcome <> 'granted')
 """
+HAS_WORDS = f"  AND c.search @@ {WORDS}\n"
 
+# Only the ids first. Sorting thousands of long descriptions would be slow.
+RANK_BY_WORDS = f"""
+SELECT c.id FROM searchable c {NEARBY} {HAS_WORDS}
+ORDER BY ts_rank(c.search, {WORDS}, 1) DESC, ST_Distance(c.geom, {HERE}), c.id
+LIMIT %(depth)s
+"""
 # <=> is pgvector's cosine distance: smaller means closer in meaning.
-BY_MEANING = CASES.format(join="JOIN embeddings e ON e.application_id = a.id") + """
-ORDER BY e.vector <=> %(vector)s::vector, a.id
-LIMIT %(limit)s
+RANK_BY_MEANING = f"""
+SELECT c.id FROM searchable c JOIN embeddings e ON e.application_id = c.id {NEARBY}
+ORDER BY e.vector <=> %(vector)s::vector, c.id
+LIMIT %(depth)s
+"""
+
+COUNT_WORDS = f"""
+SELECT count(*) AS total,
+       count(*) FILTER (WHERE c.outcome = 'granted') AS granted,
+       count(*) FILTER (WHERE c.outcome = 'refused') AS refused,
+       count(*) FILTER (WHERE c.outcome = 'split')   AS split,
+       round(percentile_cont(0.5) WITHIN GROUP (ORDER BY {DAYS}))::int AS median_days
+FROM searchable c {NEARBY} {HAS_WORDS}
+"""
+
+DETAILS = f"""
+SELECT c.id, c.authority, c.app_number, c.outcome, c.description, c.address,
+       c.received_date, {DAYS} AS days_to_decision,
+       round(ST_Distance(c.geom, {HERE}))::int AS distance_m,
+       ST_Y(ST_Transform(c.geom, 4326)) AS lat,
+       ST_X(ST_Transform(c.geom, 4326)) AS lng,
+       c.source_url
+FROM searchable c
+WHERE c.id = ANY(%(ids)s)
+ORDER BY array_position(%(ids)s, c.id)
 """
 
 # How far down each ranking to look when combining them.
@@ -54,12 +68,11 @@ def combine(*rankings):
     places, not raw scores, because the two kinds of score can't be compared.
     60 is the usual constant; it stops first place from counting for too much.
     """
-    scores, cases = {}, {}
+    scores = {}
     for ranking in rankings:
-        for place, case in enumerate(ranking, 1):
-            scores[case["id"]] = scores.get(case["id"], 0) + 1 / (60 + place)
-            cases[case["id"]] = case
-    return [cases[id_] for id_ in sorted(scores, key=lambda id_: (-scores[id_], id_))]
+        for place, id_ in enumerate(ranking, 1):
+            scores[id_] = scores.get(id_, 0) + 1 / (60 + place)
+    return sorted(scores, key=lambda id_: (-scores[id_], id_))
 
 
 def has_embeddings(conn):
@@ -67,31 +80,34 @@ def has_embeddings(conn):
     return exists and conn.execute("SELECT EXISTS (SELECT FROM embeddings)").fetchone()[0]
 
 
-def find_similar(conn, text, lat, lng, km, limit, mode="both"):
+def summarise(cases):
+    days = [c["days_to_decision"] for c in cases if c["days_to_decision"] is not None]
+    counts = {name: sum(c["outcome"] == name for c in cases)
+              for name in ("granted", "refused", "split")}
+    return {"total": len(cases), **counts, "median_days": round(median(days)) if days else None}
+
+
+def find_similar(conn, text, lat, lng, km, limit, mode="both", refused_only=False):
     """In words mode the counts cover every match, and `cases` the best `limit`.
-    In the other modes the counts and `cases` are both those `limit` cases."""
+    In the other modes the counts and `cases` are both those `limit` cases.
+    `refused_only` keeps cases that were refused, fully or in part."""
     params = {"text": text, "lat": lat, "lng": lng, "metres": km * 1000,
-              "limit": limit if mode == "meaning" else DEPTH}
+              "refused_only": refused_only,
+              "depth": max(DEPTH, limit) if mode == "both" else limit}
     if mode != "words":
         params["vector"] = embed_query(text)
+
     with conn.cursor(row_factory=dict_row) as cur:
-        if mode != "meaning":
-            by_words = cur.execute(BY_WORDS, params).fetchall()
-        if mode != "words":
-            by_meaning = cur.execute(BY_MEANING, params).fetchall()
-    if mode == "words":
-        rows = by_words
-    elif mode == "meaning":
-        rows = by_meaning
-    else:
-        rows = combine(by_words[:DEPTH], by_meaning)[:limit]
-    granted = sum(r["outcome"] == "granted" for r in rows)
-    days = [r["days_to_decision"] for r in rows if r["days_to_decision"] is not None]
-    return {
-        "mode": mode,
-        "total": len(rows),
-        "granted": granted,
-        "refused": len(rows) - granted,
-        "median_days": round(median(days)) if days else None,
-        "cases": rows[:limit],
-    }
+        def ranking(query):
+            return [row["id"] for row in cur.execute(query, params)]
+
+        if mode == "words":
+            ids = ranking(RANK_BY_WORDS)
+        elif mode == "meaning":
+            ids = ranking(RANK_BY_MEANING)
+        else:
+            ids = combine(ranking(RANK_BY_WORDS), ranking(RANK_BY_MEANING))[:limit]
+        cases = cur.execute(DETAILS, {**params, "ids": ids}).fetchall()
+        summary = (cur.execute(COUNT_WORDS, params).fetchone() if mode == "words"
+                   else summarise(cases))
+    return {"mode": mode, "refused_only": refused_only, **summary, "cases": cases}
