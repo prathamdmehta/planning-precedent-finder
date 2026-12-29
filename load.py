@@ -7,7 +7,8 @@ import csv
 import sys
 from pathlib import Path
 
-from cleaning import application_kind, normalise_appeal, normalise_decision
+from cleaning import (application_kind, normalise_appeal, normalise_decision,
+                      remove_names)
 from database import connect
 
 HERE = Path(__file__).parent
@@ -30,8 +31,9 @@ WHERE app_number IS NULL OR description IS NULL OR lat IS NULL OR lng IS NULL
    OR lat::float8 NOT BETWEEN 51 AND 56 OR lng::float8 NOT BETWEEN -11 AND -5
 """
 
-# DISTINCT ON keeps one row per application: a decided one if there is one, then
-# the latest. The appeals table still keeps the appeal results of every row.
+# DISTINCT ON keeps one row per application. Wexford gives a later request for more
+# time the same number, so the permission itself comes first, then a decided row,
+# then the latest. The appeals table still keeps the appeal results of every row.
 UPSERT = """
 WITH incoming AS (
     SELECT DISTINCT ON (authority, app_number)
@@ -42,7 +44,7 @@ WITH incoming AS (
         ST_Transform(ST_SetSRID(ST_MakePoint(lng::float8, lat::float8), 4326),
                      2157) AS geom
     FROM staging
-    ORDER BY authority, app_number,
+    ORDER BY authority, app_number, (kind = 'permission') DESC,
              (decision_norm IN ('granted', 'refused', 'split')) DESC,
              decision_date::date DESC NULLS LAST
 ), saved AS (
@@ -99,6 +101,7 @@ FROM (
                      ELSE 'unclear'
                  END AS outcome
     FROM applications a
+    JOIN (SELECT DISTINCT authority, app_number FROM staging) s USING (authority, app_number)
     LEFT JOIN appeals p ON p.application_id = a.id AND p.effect <> 'stands'
     GROUP BY a.id
 ) final
@@ -110,6 +113,7 @@ def with_labels(row):
     row["kind"] = application_kind(row["app_type"], row["decision_raw"])
     row["decision_norm"] = normalise_decision(row["decision_raw"])
     row["appeal_effect"] = normalise_appeal(row["appeal_decision"])
+    row["description"] = remove_names(row["description"])
     return [row[c] or None for c in COLUMNS]
 
 
@@ -155,7 +159,9 @@ def main():
             print(f"  {name:<36}{total:>8,}  ({refused:,} refused or split)")
     with connect() as conn:
         conn.autocommit = True
-        conn.execute("VACUUM ANALYZE applications")  # keeps searches fast
+        # Keeps searches fast. PARALLEL 0 because parallel workers need more shared
+        # memory than Docker gives a container by default.
+        conn.execute("VACUUM (ANALYZE, PARALLEL 0) applications")
 
 
 if __name__ == "__main__":

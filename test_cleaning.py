@@ -4,7 +4,8 @@
 """
 import pytest
 
-from cleaning import application_kind, normalise_appeal, normalise_decision
+from cleaning import (application_kind, normalise_appeal, normalise_decision,
+                      remove_names)
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -80,3 +81,36 @@ def test_appeal(raw, expected):
 ])
 def test_kind(app_type, decision, expected):
     assert application_kind(app_type, decision) == expected
+
+
+# Invented names, in the shapes the real descriptions use.
+@pytest.mark.parametrize("raw, expected", [
+    ("We, Ann and Tom Byrne, intend to apply for permission for an extension",
+     "The applicant intend to apply for permission for an extension"),
+    ("I, ANN BYRNE, INTEND TO APPLY FOR AN EXTENSION", "The applicant INTEND TO APPLY FOR AN EXTENSION"),
+    ("PROTECTED STRUCTURE: We Byrne Foods Ltd are applying for permission",
+     "PROTECTED STRUCTURE: The applicant are applying for permission"),
+    ("Tom Byrne and Ann Daly intend to apply for permission", "The applicant intend to apply for permission"),
+    ("Byrne Homes Ltd. intends to apply for permission", "The applicant intends to apply for permission"),
+    ("Permission is sought by Mr. Tom Byrne for an extension", "Permission is sought by the applicant for an extension"),
+    ("Permission sought by Ann & Tom Byrne to construct a shed", "Permission sought by the applicant to construct a shed"),
+    ("a house, on behalf of Ann Byrne. A garage", "a house, on behalf of the applicant. A garage"),
+    ("land owned by Mr. and Mrs. Tom Byrne beside the road", "land owned by the applicant beside the road"),
+    ("Call Tom on 087 1234567 or tom@example.com", "Call Tom on [phone removed] or [email removed]"),
+])
+def test_names_are_removed(raw, expected):
+    assert remove_names(raw) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "Single storey extension to rear of existing house",
+    "New shopfront sign at Mr Price, Main Street",
+    "We intend to apply for permission for an extension",
+    "(i) demolition of shed; (ii) two storey extension, which are to be built in phases",
+    "Planning permission is sought for a dormer window",
+    "We are also seeking permission for a tank. We propose changes to the roof",
+    "Notice for a mural on a gable wall. Byrne Press intends to apply for permission",
+    "Permission granted by Dublin City Council under reference 1234/20",
+])
+def test_ordinary_text_is_untouched(text):
+    assert remove_names(text) == text

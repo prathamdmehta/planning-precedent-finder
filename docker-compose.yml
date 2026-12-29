@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.db
+    shm_size: 512mb                 # Docker's default of 64 MB is too small for this data
     environment:
       POSTGRES_USER: planning
       POSTGRES_PASSWORD: planning   # local development only

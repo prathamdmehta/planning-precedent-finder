@@ -15,6 +15,12 @@ function distance(metres) {
 
 const OUTCOMES = { granted: "Granted", refused: "Refused", split: "Split" };
 
+// These councils publish only the first 80 characters of each description.
+const CUT_SHORT = [
+  "Dun Laoghaire Rathdown County Council",
+  "Wexford County Council",
+];
+
 // Council text often starts mid-sentence and has spaces before commas.
 function tidy(text) {
   const clean = (text ?? "").replace(/\s+,/g, ",").trim();
@@ -48,12 +54,15 @@ function Case({ item, open, onSelect }) {
           {item.received_date && `Applied ${day.format(new Date(item.received_date))}. `}
           {item.days_to_decision !== null &&
             `The council decided in ${plural(item.days_to_decision, "day")}. `}
+          {CUT_SHORT.includes(item.authority) &&
+            item.description.length >= 60 &&
+            "This council’s descriptions can be cut short, so check the full file. "}
           {item.source_url ? (
             <a href={item.source_url} target="_blank" rel="noreferrer">
               Open council file {item.app_number}
             </a>
           ) : (
-            // Dublin City and Dún Laoghaire publish no links.
+            // Some councils publish no links.
             `Search for ${item.app_number} on the ${item.authority} website.`
           )}
         </p>
@@ -93,8 +102,8 @@ export default function Results({ query, result, error, loading, selected, onSel
             </h2>
             <p>
               Try {wordsOnly && "fewer words, such as “attic”, or "}a wider
-              distance. This covers Kildare
-              and Dublin since 2016.
+              distance. This covers all of
+              Ireland’s 26 counties since 2016.
             </p>
           </>
         )}

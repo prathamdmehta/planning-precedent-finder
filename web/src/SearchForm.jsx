@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { PLACES } from "./places.js";
+import { COUNTIES, PLACES, placeLabel } from "./places.js";
 
 const DISTANCES = [1, 2, 5, 10, 20];
 const ON_MAP = "map";
@@ -12,7 +12,7 @@ export default function SearchForm({ query, onSearch }) {
 
   function submit(event) {
     event.preventDefault();
-    const point = PLACES.find((p) => p.name === place) ?? query;
+    const point = PLACES.find((p) => placeLabel(p) === place) ?? query;
     onSearch({
       ...query,
       text: text.trim(),
@@ -58,10 +58,12 @@ export default function SearchForm({ query, onSearch }) {
             {query.place === null && (
               <option value={ON_MAP}>my point on the map</option>
             )}
-            {["Kildare", "Dublin"].map((county) => (
+            {COUNTIES.map((county) => (
               <optgroup key={county} label={county}>
                 {PLACES.filter((p) => p.county === county).map((p) => (
-                  <option key={p.name}>{p.name}</option>
+                  <option key={p.name} value={placeLabel(p)}>
+                    {placeLabel(p)}
+                  </option>
                 ))}
               </optgroup>
             ))}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { fetchSimilar } from "./api.js";
 import CaseMap from "./CaseMap.jsx";
-import { PLACES } from "./places.js";
+import { PLACES, placeLabel } from "./places.js";
 import Results from "./Results.jsx";
 import SearchForm from "./SearchForm.jsx";
 
@@ -12,7 +12,7 @@ export default function App() {
   // `query` is the search being shown. Changing it triggers a new request.
   const [query, setQuery] = useState({
     text: "two storey extension",
-    place: maynooth.name,
+    place: placeLabel(maynooth),
     lat: maynooth.lat,
     lng: maynooth.lng,
     km: 2,
