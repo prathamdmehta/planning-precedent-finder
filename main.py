@@ -15,12 +15,16 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
 from database import DATABASE_URL
+from model import embed_query, rerank_scores
 from search import find_similar, has_embeddings
 
 
 @asynccontextmanager
 async def lifespan(app):
-    """Open a few database connections at startup and share them."""
+    """Load the AI models, so the first search isn't slow. Then open a few
+    database connections and share them."""
+    embed_query("house")
+    rerank_scores("house", ["house"])
     with ConnectionPool(DATABASE_URL, min_size=1, max_size=5, timeout=5,
                         check=ConnectionPool.check_connection) as pool:
         app.state.pool = pool
@@ -63,11 +67,13 @@ class Case(BaseModel):
     lat: float
     lng: float
     source_url: str | None
+    score: float | None  # from the re-ranker, in best mode only
+    close: bool
     second_try: SecondTry | None
 
 
 class SearchResult(BaseModel):
-    mode: Literal["words", "meaning", "both"]
+    mode: Literal["words", "meaning", "both", "best"]
     show: Literal["all", "refused", "second_try"]
     total: int
     granted: int
@@ -85,7 +91,7 @@ def precedents(
     lng: Annotated[float, Query(ge=-11, le=-5)],
     km: Annotated[float, Query(gt=0, le=20)] = 2,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
-    mode: Literal["words", "meaning", "both"] = "both",
+    mode: Literal["words", "meaning", "both", "best"] = "best",
     show: Literal["all", "refused", "second_try"] = "all",
 ) -> SearchResult:
     """Decided applications near a point that match the text, best match first."""

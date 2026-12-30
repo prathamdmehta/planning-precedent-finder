@@ -16,7 +16,7 @@ export default function App() {
     lat: maynooth.lat,
     lng: maynooth.lng,
     km: 2,
-    mode: "both", // words and meaning; or just "words"
+    mode: "best", // words and meaning; or just "words"
     show: "all", // or "refused", or "second_try" (refused, then granted)
   });
   const [result, setResult] = useState(null);

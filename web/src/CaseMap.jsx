@@ -3,9 +3,9 @@ import { useEffect } from "react";
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 // Shape as well as colour, so the map works for colour-blind people too.
-function icon(outcome, selected) {
+function icon({ outcome, close }, selected) {
   return L.divIcon({
-    className: `pin ${outcome}${selected ? " selected" : ""}`,
+    className: `pin ${outcome}${close ? "" : " faint"}${selected ? " selected" : ""}`,
     html: { refused: "×", split: "÷" }[outcome] ?? "",
     iconSize: selected ? [26, 26] : [16, 16],
   });
@@ -57,7 +57,7 @@ export default function CaseMap({ query, cases, selected, onSelect, onMove }) {
           <Marker
             key={item.id}
             position={[item.lat, item.lng]}
-            icon={icon(item.outcome, item.id === selected)}
+            icon={icon(item, item.id === selected)}
             // Refusals are rarer, so keep them on top of the grants.
             zIndexOffset={
               item.id === selected ? 2000 : item.outcome === "granted" ? 0 : 1000

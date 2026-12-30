@@ -17,7 +17,7 @@ from search import find_similar, has_embeddings
 
 LABELS = Path(__file__).parent / "eval/labels.csv"
 FIELDS = ["query", "authority", "app_number", "relevant"]
-MODES = ["words", "meaning", "both"]
+MODES = ["words", "meaning", "both", "best"]
 TOP = 10
 KM = 5
 
@@ -107,6 +107,21 @@ def score(conn):
         raise SystemExit("\nNo search is fully labelled yet. Run: uv run evaluate.py label")
     print(f"\n{f'Average over {counted} searches':<38}"
           + "".join(f"{totals[mode] / counted:>9.1f}" for mode in MODES))
+
+    # What people see: 30 cases, split into close matches and less similar ones.
+    shares = {"close matches": [], "all 30 cases": []}
+    shown = 0
+    for query, (lat, lng) in QUERIES.items():
+        cases = [c for c in find_similar(conn, query, lat, lng, KM, 30, "best")["cases"]
+                 if key(query, c) in labels]
+        close = [c for c in cases if c["close"]]
+        shown += len(close)
+        for name, group in zip(shares, (close, cases)):
+            if group:
+                shares[name].append(sum(labels[key(query, c)] for c in group) / len(group))
+    print(f"\nShare that is useful (an average of {shown / len(QUERIES):.0f} are close matches)\n")
+    for name, values in shares.items():
+        print(f"{name:<38}{sum(values) / len(values):>9.0%}")
 
 
 def main():

@@ -3,7 +3,7 @@ const MESSAGES = {
 };
 
 export async function fetchSimilar({ text, lat, lng, km, mode, show }, signal) {
-  // Matching by meaning ranks every case, so a short list keeps out weak ones.
+  // Matching by meaning ranks every case, so only ask for the best few.
   const limit = mode === "words" ? 100 : 30;
   const params = new URLSearchParams({
     text, lat, lng, km, mode, limit, show,

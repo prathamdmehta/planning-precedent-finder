@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { day, tidy } from "./format.js";
 import SecondTry from "./SecondTry.jsx";
 
-const plural = (n, word) => `${n.toLocaleString("en-IE")} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-IE")} ${n === 1 ? one : many}`;
 
 function distance(metres) {
   return metres < 1000 ? `${metres} m away` : `${(metres / 1000).toFixed(1)} km away`;
@@ -81,32 +81,50 @@ function headline({ mode, show, total, granted, refused, split }) {
   if (show === "second_try") {
     return mode === "words"
       ? `${plural(total, "case")} with these words refused, then granted later`
-      : `The ${plural(total, "most similar case")} refused, then granted later`;
+      : `${plural(total, "close match", "close matches")} refused, then granted later`;
   }
   if (show === "refused") {
     return mode === "words"
       ? `${plural(total, "refused case")} with these words`
-      : `The ${total} most similar refused cases`;
+      : `${plural(total, "refused close match", "refused close matches")}`;
   }
   const cases =
     mode === "words"
       ? `${plural(total, "case")} with these words`
-      : `the ${total} most similar cases`;
+      : plural(total, "close match", "close matches");
   const splits = split ? `, ${split.toLocaleString("en-IE")} split` : "";
   return `${granted.toLocaleString("en-IE")} of ${cases} granted, ${refused.toLocaleString("en-IE")} refused${splits}`;
+}
+
+function CaseList({ cases, selected, onSelect }) {
+  return (
+    <ul className="cases">
+      {cases.map((item) => (
+        <Case
+          key={item.id}
+          item={item}
+          open={item.id === selected}
+          onSelect={onSelect}
+        />
+      ))}
+    </ul>
+  );
 }
 
 export default function Results({ query, result, error, loading, selected, onSelect, onChange }) {
   const shown = result?.query ?? query; // the search these results answer
   const near = shown.place ?? "your point";
   const wordsOnly = query.mode === "words";
+  const cases = result?.cases ?? [];
+  const lessSimilar = cases.filter((item) => !item.close);
+  const listProps = { selected, onSelect };
 
   return (
     <section className="results" aria-busy={loading}>
       <div className="summary" aria-live="polite">
         {error && <p className="problem">{error}</p>}
         {!error && !result && <p>Searching…</p>}
-        {result && result.total === 0 && (
+        {result && result.cases.length === 0 && (
           <>
             <h2>
               No {NOTHING_FOUND[shown.show]} near {near}
@@ -115,6 +133,15 @@ export default function Results({ query, result, error, loading, selected, onSel
               Try {wordsOnly && "fewer words, such as “attic”, or "}a wider
               distance. This covers all of
               Ireland’s 26 counties since 2016.
+            </p>
+          </>
+        )}
+        {result && result.cases.length > 0 && result.total === 0 && (
+          <>
+            <h2>No close matches near {near}</h2>
+            <p>
+              The cases below are the nearest we found, but they may be quite
+              different. Try other words or a wider distance.
             </p>
           </>
         )}
@@ -137,7 +164,7 @@ export default function Results({ query, result, error, loading, selected, onSel
         )}
         <p>
           Matching {wordsOnly ? "exact words only" : "words and meaning"}.{" "}
-          <button className="switch" onClick={() => onChange({ mode: wordsOnly ? "both" : "words" })}>
+          <button className="switch" onClick={() => onChange({ mode: wordsOnly ? "best" : "words" })}>
             {wordsOnly ? "Match meaning too" : "Match exact words only"}
           </button>
         </p>
@@ -155,16 +182,16 @@ export default function Results({ query, result, error, loading, selected, onSel
           </select>
         </label>
       </div>
-      <ul className="cases">
-        {result?.cases.map((item) => (
-          <Case
-            key={item.id}
-            item={item}
-            open={item.id === selected}
-            onSelect={onSelect}
-          />
-        ))}
-      </ul>
+      <CaseList {...listProps} cases={cases.filter((item) => item.close)} />
+      {lessSimilar.length > 0 && (
+        <>
+          <h2 className="less-similar">
+            Less similar cases
+            <span>Not counted above.</span>
+          </h2>
+          <CaseList {...listProps} cases={lessSimilar} />
+        </>
+      )}
       <footer>
         Data: National Planning Applications, Department of Housing, CC BY 4.0.
       </footer>

@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--lat", type=float, default=53.3813)
     parser.add_argument("--lng", type=float, default=-6.5918)
     parser.add_argument("--km", type=float, default=2)
-    parser.add_argument("--mode", choices=["words", "meaning", "both"], default="both")
+    parser.add_argument("--mode", choices=["words", "meaning", "both", "best"], default="best")
     parser.add_argument("--show", choices=["all", "refused", "second_try"], default="all",
                         help="second_try: refused, then granted later")
     args = parser.parse_args()
@@ -29,10 +29,10 @@ def main():
         found = find_similar(conn, args.text, args.lat, args.lng, args.km,
                              limit=100 if args.mode == "words" else 30, mode=args.mode,
                              show=args.show)
-    if not found["total"]:
+    if not found["cases"]:
         raise SystemExit("No decided applications match. Try other words or a bigger --km.")
 
-    how = "contain the words" if args.mode == "words" else "are the best matches for"
+    how = "contain the words" if args.mode == "words" else "closely match"
     print(f'{found["total"]} decided applications {how} "{args.text}" within {args.km:g} km')
     print(f'  {found["granted"]} granted, {found["refused"]} refused, '
           f'{found["split"]} split (after any appeal)')

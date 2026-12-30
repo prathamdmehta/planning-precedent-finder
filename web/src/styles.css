@@ -100,6 +100,8 @@ main {
 .problem { padding-left: 1rem; border-left: 4px solid var(--refused); }
 
 .cases { list-style: none; }
+.less-similar { margin: 0; padding: 1.5rem 2rem 0.75rem; border-top: 1px solid var(--rule); font-size: 1.125rem; }
+.less-similar span { margin-left: 0.75rem; color: var(--quiet); font-size: 0.9375rem; font-weight: 400; }
 .case { border-top: 1px solid var(--rule); scroll-margin: 1rem; }
 .case.open { background: #f0f4f8; }
 
@@ -171,6 +173,7 @@ footer {
 .pin.granted { background: var(--granted); border-radius: 50%; }
 .pin.refused { background: var(--refused); }
 .pin.split { background: var(--split); border-radius: 4px; }
+.pin.faint:not(.selected) { opacity: 0.45; }
 .pin.selected { border-color: var(--ink); box-shadow: 0 0 0 3px var(--notice); }
 
 .map-key {
@@ -200,6 +203,7 @@ footer {
   .map { order: -1; height: 45vh; }
   .summary { padding: 1.25rem 1rem; }
   .case-toggle { padding: 0.875rem 1rem; }
+  .less-similar { padding: 1.25rem 1rem 0.75rem; }
   .details { padding: 0 1rem 1rem; }
   .second-try { padding: 0 1rem 1.25rem; }
   footer { padding: 1rem 1rem 2rem; }
