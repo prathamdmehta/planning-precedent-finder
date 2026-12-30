@@ -17,7 +17,7 @@ export default function App() {
     lng: maynooth.lng,
     km: 2,
     mode: "both", // words and meaning; or just "words"
-    refusedOnly: false,
+    show: "all", // or "refused", or "second_try" (refused, then granted)
   });
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);

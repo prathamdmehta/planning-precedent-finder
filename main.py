@@ -41,6 +41,15 @@ def database_down(request, exc):
     return JSONResponse({"detail": "The database isn't running. Start it with: docker compose up -d"}, status_code=503)
 
 
+class SecondTry(BaseModel):
+    """A later application at the same spot that was granted."""
+    app_number: str
+    description: str
+    received_date: date | None
+    decision_date: date | None
+    source_url: str | None
+
+
 class Case(BaseModel):
     id: int
     authority: str
@@ -54,11 +63,12 @@ class Case(BaseModel):
     lat: float
     lng: float
     source_url: str | None
+    second_try: SecondTry | None
 
 
 class SearchResult(BaseModel):
     mode: Literal["words", "meaning", "both"]
-    refused_only: bool
+    show: Literal["all", "refused", "second_try"]
     total: int
     granted: int
     refused: int
@@ -76,9 +86,9 @@ def precedents(
     km: Annotated[float, Query(gt=0, le=20)] = 2,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     mode: Literal["words", "meaning", "both"] = "both",
-    refused_only: bool = False,
+    show: Literal["all", "refused", "second_try"] = "all",
 ) -> SearchResult:
     """Decided applications near a point that match the text, best match first."""
     if mode != "words" and not has_embeddings(conn):
         raise HTTPException(503, "Search by meaning isn't set up yet. Run: uv run embed.py")
-    return find_similar(conn, text, lat, lng, km, limit, mode, refused_only)
+    return find_similar(conn, text, lat, lng, km, limit, mode, show)

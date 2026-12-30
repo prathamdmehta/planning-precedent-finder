@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
 
-const day = new Intl.DateTimeFormat("en-IE", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import { day, tidy } from "./format.js";
+import SecondTry from "./SecondTry.jsx";
 
 const plural = (n, word) => `${n.toLocaleString("en-IE")} ${word}${n === 1 ? "" : "s"}`;
 
@@ -21,11 +17,17 @@ const CUT_SHORT = [
   "Wexford County Council",
 ];
 
-// Council text often starts mid-sentence and has spaces before commas.
-function tidy(text) {
-  const clean = (text ?? "").replace(/\s+,/g, ",").trim();
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
-}
+const NOTHING_FOUND = {
+  all: "decided cases match",
+  refused: "refused cases match",
+  second_try: "refused cases that were later granted",
+};
+
+const SHOW = {
+  all: "All cases",
+  refused: "Refused cases only",
+  second_try: "Refused, then granted later",
+};
 
 function Case({ item, open, onSelect }) {
   const ref = useRef(null);
@@ -47,6 +49,9 @@ function Case({ item, open, onSelect }) {
         <span className="where">{tidy(item.address) || "No address given"}</span>
         <span className="distance">{distance(item.distance_m)}</span>
         <span className="description">{tidy(item.description)}</span>
+        {item.second_try && !open && (
+          <span className="later">Granted on a later try. See what changed.</span>
+        )}
       </button>
       {open && (
         <p className="details">
@@ -67,12 +72,18 @@ function Case({ item, open, onSelect }) {
           )}
         </p>
       )}
+      {open && item.second_try && <SecondTry first={item} later={item.second_try} />}
     </li>
   );
 }
 
-function headline({ mode, refused_only, total, granted, refused, split }) {
-  if (refused_only) {
+function headline({ mode, show, total, granted, refused, split }) {
+  if (show === "second_try") {
+    return mode === "words"
+      ? `${plural(total, "case")} with these words refused, then granted later`
+      : `The ${plural(total, "most similar case")} refused, then granted later`;
+  }
+  if (show === "refused") {
     return mode === "words"
       ? `${plural(total, "refused case")} with these words`
       : `The ${total} most similar refused cases`;
@@ -98,7 +109,7 @@ export default function Results({ query, result, error, loading, selected, onSel
         {result && result.total === 0 && (
           <>
             <h2>
-              No {shown.refusedOnly ? "refused" : "decided"} cases match near {near}
+              No {NOTHING_FOUND[shown.show]} near {near}
             </h2>
             <p>
               Try {wordsOnly && "fewer words, such as “attic”, or "}a wider
@@ -130,13 +141,18 @@ export default function Results({ query, result, error, loading, selected, onSel
             {wordsOnly ? "Match meaning too" : "Match exact words only"}
           </button>
         </p>
-        <label className="refused-only">
-          <input
-            type="checkbox"
-            checked={query.refusedOnly}
-            onChange={(event) => onChange({ refusedOnly: event.target.checked })}
-          />{" "}
-          Show refused cases only
+        <label className="show">
+          Show{" "}
+          <select
+            value={query.show}
+            onChange={(event) => onChange({ show: event.target.value })}
+          >
+            {Object.entries(SHOW).map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </select>
         </label>
       </div>
       <ul className="cases">

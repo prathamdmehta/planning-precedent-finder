@@ -19,7 +19,8 @@ def main():
     parser.add_argument("--lng", type=float, default=-6.5918)
     parser.add_argument("--km", type=float, default=2)
     parser.add_argument("--mode", choices=["words", "meaning", "both"], default="both")
-    parser.add_argument("--refused", action="store_true", help="only refused cases")
+    parser.add_argument("--show", choices=["all", "refused", "second_try"], default="all",
+                        help="second_try: refused, then granted later")
     args = parser.parse_args()
 
     with connect() as conn:
@@ -27,7 +28,7 @@ def main():
             raise SystemExit("No embeddings yet. Run: uv run embed.py")
         found = find_similar(conn, args.text, args.lat, args.lng, args.km,
                              limit=100 if args.mode == "words" else 30, mode=args.mode,
-                             refused_only=args.refused)
+                             show=args.show)
     if not found["total"]:
         raise SystemExit("No decided applications match. Try other words or a bigger --km.")
 
@@ -43,6 +44,8 @@ def main():
               f'received {case["received_date"]}')
         print(f'     {case["description"][:110]}')
         print(f'     {case["source_url"]}')
+        if case["second_try"]:
+            print(f'     GRANTED LATER: {case["second_try"]["description"][:95]}')
 
 
 if __name__ == "__main__":

@@ -51,3 +51,9 @@ SELECT id, authority, app_number, description, address, outcome,
 FROM applications
 WHERE kind = 'permission' AND outcome IN ('granted', 'refused', 'split')
   AND received_date >= DATE '2016-01-01';
+
+-- Refused, then granted later at the same spot. Filled by second_tries.py.
+CREATE TABLE IF NOT EXISTS second_tries (
+    refused_id  bigint PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
+    granted_id  bigint NOT NULL REFERENCES applications (id) ON DELETE CASCADE
+);

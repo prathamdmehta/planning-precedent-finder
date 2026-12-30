@@ -19,7 +19,10 @@ DAYS = """CASE WHEN c.decision_date - c.received_date BETWEEN 0 AND 3650
 
 NEARBY = f"""
 WHERE ST_DWithin(c.geom, {HERE}, %(metres)s)
-  AND (NOT %(refused_only)s OR c.outcome <> 'granted')
+  AND (%(show)s = 'all'
+       OR (%(show)s = 'refused' AND c.outcome <> 'granted')
+       OR (%(show)s = 'second_try'
+           AND EXISTS (SELECT FROM second_tries t WHERE t.refused_id = c.id)))
 """
 HAS_WORDS = f"  AND c.search @@ {WORDS}\n"
 
@@ -51,8 +54,14 @@ SELECT c.id, c.authority, c.app_number, c.outcome, c.description, c.address,
        round(ST_Distance(c.geom, {HERE}))::int AS distance_m,
        ST_Y(ST_Transform(c.geom, 4326)) AS lat,
        ST_X(ST_Transform(c.geom, 4326)) AS lng,
-       c.source_url
+       c.source_url,
+       CASE WHEN g.id IS NOT NULL THEN json_build_object(
+           'app_number', g.app_number, 'description', g.description,
+           'received_date', g.received_date, 'decision_date', g.decision_date,
+           'source_url', g.source_url) END AS second_try
 FROM searchable c
+LEFT JOIN second_tries t ON t.refused_id = c.id
+LEFT JOIN searchable g ON g.id = t.granted_id
 WHERE c.id = ANY(%(ids)s)
 ORDER BY array_position(%(ids)s, c.id)
 """
@@ -87,12 +96,13 @@ def summarise(cases):
     return {"total": len(cases), **counts, "median_days": round(median(days)) if days else None}
 
 
-def find_similar(conn, text, lat, lng, km, limit, mode="both", refused_only=False):
+def find_similar(conn, text, lat, lng, km, limit, mode="both", show="all"):
     """In words mode the counts cover every match, and `cases` the best `limit`.
     In the other modes the counts and `cases` are both those `limit` cases.
-    `refused_only` keeps cases that were refused, fully or in part."""
+    `show` is all, refused (fully or in part), or second_try (refused, then
+    granted later at the same spot)."""
     params = {"text": text, "lat": lat, "lng": lng, "metres": km * 1000,
-              "refused_only": refused_only,
+              "show": show,
               "depth": max(DEPTH, limit) if mode == "both" else limit}
     if mode != "words":
         params["vector"] = embed_query(text)
@@ -110,4 +120,4 @@ def find_similar(conn, text, lat, lng, km, limit, mode="both", refused_only=Fals
         cases = cur.execute(DETAILS, {**params, "ids": ids}).fetchall()
         summary = (cur.execute(COUNT_WORDS, params).fetchone() if mode == "words"
                    else summarise(cases))
-    return {"mode": mode, "refused_only": refused_only, **summary, "cases": cases}
+    return {"mode": mode, "show": show, **summary, "cases": cases}

@@ -38,6 +38,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 
 .sentence {
+  min-width: 0;
   font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem);
   font-weight: 700;
   font-stretch: 85%;
@@ -88,8 +89,7 @@ main {
 .summary { padding: 1.5rem 2rem; display: grid; gap: 0.5rem; }
 .summary h2 { font-size: 1.5rem; line-height: 1.25; font-stretch: 90%; }
 .caution { color: var(--quiet); font-size: 0.9375rem; }
-.refused-only { width: fit-content; cursor: pointer; }
-.refused-only input { width: 1.1rem; height: 1.1rem; accent-color: var(--ink); vertical-align: -0.15em; }
+.show select { padding: 0.25rem; border: 1px solid var(--quiet); background: #fff; }
 .switch {
   padding: 0;
   border: 0;
@@ -125,6 +125,7 @@ main {
 .distance { color: var(--quiet); white-space: nowrap; }
 
 .description {
+  overflow-wrap: anywhere;
   grid-column: 2 / -1;
   display: -webkit-box;
   overflow: hidden;
@@ -134,6 +135,19 @@ main {
 }
 .open .description { display: block; }
 .details { padding: 0 2rem 1rem 7.5rem; font-size: 0.9375rem; }
+
+.later { grid-column: 2 / -1; color: var(--granted); font-size: 0.9375rem; font-weight: 600; }
+
+/* Refused and granted versions, one above the other */
+.second-try { padding: 0 2rem 1.25rem 7.5rem; overflow-wrap: anywhere; font-size: 0.9375rem; }
+.second-try h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.second-try dl { margin: 0; }
+.second-try dt { font-weight: 700; }
+.second-try dd { margin: 0 0 0.75rem; padding-left: 0.75rem; border-left: 4px solid; }
+.second-try .refused { color: var(--refused); }
+.second-try .granted { color: var(--granted); }
+.second-try dd span { color: var(--ink); }
+.second-try mark { padding: 0 0.1em; background: var(--notice); color: inherit; }
 
 footer {
   padding: 1rem 2rem 2rem;
@@ -187,6 +201,7 @@ footer {
   .summary { padding: 1.25rem 1rem; }
   .case-toggle { padding: 0.875rem 1rem; }
   .details { padding: 0 1rem 1rem; }
+  .second-try { padding: 0 1rem 1.25rem; }
   footer { padding: 1rem 1rem 2rem; }
 }
 

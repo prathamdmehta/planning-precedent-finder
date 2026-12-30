@@ -8,3 +8,9 @@ different kind of work or only a passing mention. About 35 cases were borderline
 
 Nine more cases were judged later the same day, when the "both" mode was added. Those
 were not blind: they could only have come from "both".
+
+# How "Second try" pairs were checked
+
+On 30 December 2026, Claude read 60 randomly chosen pairs from all councils and judged
+59 to be the same project trying again. The other was unclear. The same limits are used
+in `second_tries.py`. In about a quarter of all pairs the wording barely changed.

@@ -10,6 +10,7 @@ from pathlib import Path
 from cleaning import (application_kind, normalise_appeal, normalise_decision,
                       remove_names)
 from database import connect
+from second_tries import build as build_second_tries
 
 HERE = Path(__file__).parent
 FROM_CSV = ["authority", "app_number", "description", "address", "app_type",
@@ -152,6 +153,9 @@ def main():
         for path in paths:
             load(conn, path)
         conn.commit()
+        found = build_second_tries(conn)
+        conn.commit()
+        print(f"\n{found:,} refused cases were granted on a later try.")
         print("\nCases people can search:")
         for name, total, refused in conn.execute("""
                 SELECT authority, count(*), count(*) FILTER (WHERE outcome <> 'granted')
