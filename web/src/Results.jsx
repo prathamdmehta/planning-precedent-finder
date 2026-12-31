@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { day, tidy } from "./format.js";
+import Reasons, { CommonReasons, isRefusal } from "./Reasons.jsx";
 import SecondTry from "./SecondTry.jsx";
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-IE")} ${n === 1 ? one : many}`;
@@ -20,14 +21,18 @@ const CUT_SHORT = [
 const NOTHING_FOUND = {
   all: "decided cases match",
   refused: "refused cases match",
-  second_try: "refused cases that were later granted",
+  second_try: "cases refused at first, then granted",
+  reasons: "cases with known refusal reasons",
 };
 
 const SHOW = {
   all: "All cases",
   refused: "Refused cases only",
-  second_try: "Refused, then granted later",
+  second_try: "Refused at first, then granted",
+  reasons: "Cases with known refusal reasons",
 };
+
+const hasReasons = ({ appeal }) => (appeal?.reasons ?? []).some(isRefusal);
 
 function Case({ item, open, onSelect }) {
   const ref = useRef(null);
@@ -49,7 +54,14 @@ function Case({ item, open, onSelect }) {
         <span className="where">{tidy(item.address) || "No address given"}</span>
         <span className="distance">{distance(item.distance_m)}</span>
         <span className="description">{tidy(item.description)}</span>
-        {item.second_try && !open && (
+        {!open && hasReasons(item) && (
+          <span className="later">
+            {item.outcome === "granted"
+              ? "Refused by the council, then allowed on appeal. See why."
+              : "See why it was refused."}
+          </span>
+        )}
+        {!open && item.second_try && (
           <span className="later">Granted on a later try. See what changed.</span>
         )}
       </button>
@@ -72,6 +84,7 @@ function Case({ item, open, onSelect }) {
           )}
         </p>
       )}
+      {open && <Reasons outcome={item.outcome} appeal={item.appeal} />}
       {open && item.second_try && <SecondTry first={item} later={item.second_try} />}
     </li>
   );
@@ -80,8 +93,11 @@ function Case({ item, open, onSelect }) {
 function headline({ mode, show, total, granted, refused, split }) {
   if (show === "second_try") {
     return mode === "words"
-      ? `${plural(total, "case")} with these words refused, then granted later`
-      : `${plural(total, "close match", "close matches")} refused, then granted later`;
+      ? `${plural(total, "case")} with these words refused at first, then granted`
+      : `${plural(total, "close match", "close matches")} refused at first, then granted`;
+  }
+  if (show === "reasons") {
+    return `${plural(total, mode === "words" ? "case" : "close match", mode === "words" ? "cases" : "close matches")} with known refusal reasons`;
   }
   if (show === "refused") {
     return mode === "words"
@@ -162,6 +178,14 @@ export default function Results({ query, result, error, loading, selected, onSel
             )}
           </>
         )}
+        <CommonReasons cases={cases.filter((item) => item.close)} />
+        {result && shown.show !== "second_try" && result.refused + result.split > 0 && (
+          <p>
+            <button className="switch" onClick={() => onChange({ show: "second_try" })}>
+              See how others got a yes after a refusal
+            </button>
+          </p>
+        )}
         <p>
           Matching {wordsOnly ? "exact words only" : "words and meaning"}.{" "}
           <button className="switch" onClick={() => onChange({ mode: wordsOnly ? "best" : "words" })}>
@@ -193,7 +217,8 @@ export default function Results({ query, result, error, loading, selected, onSel
         </>
       )}
       <footer>
-        Data: National Planning Applications, Department of Housing, CC BY 4.0.
+        Data: National Planning Applications, Department of Housing, and appeal papers from An
+        Coimisiún Pleanála, CC BY 4.0. Names removed and reasons sorted by us.
       </footer>
     </section>
   );

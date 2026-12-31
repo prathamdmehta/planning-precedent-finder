@@ -25,7 +25,11 @@ WHERE ST_DWithin(c.geom, {HERE}, %(metres)s)
   AND (%(show)s = 'all'
        OR (%(show)s = 'refused' AND c.outcome <> 'granted')
        OR (%(show)s = 'second_try'
-           AND EXISTS (SELECT FROM second_tries t WHERE t.refused_id = c.id)))
+           AND (EXISTS (SELECT FROM second_tries t WHERE t.refused_id = c.id)
+                OR (c.outcome = 'granted'
+                    AND EXISTS (SELECT FROM refusal_reasons r WHERE r.application_id = c.id))))
+       OR (%(show)s = 'reasons'
+           AND EXISTS (SELECT FROM refusal_reasons r WHERE r.application_id = c.id)))
 """
 HAS_WORDS = f"  AND c.search @@ {WORDS}\n"
 
@@ -61,10 +65,18 @@ SELECT c.id, c.authority, c.app_number, c.outcome, c.description, c.address,
        CASE WHEN g.id IS NOT NULL THEN json_build_object(
            'app_number', g.app_number, 'description', g.description,
            'received_date', g.received_date, 'decision_date', g.decision_date,
-           'source_url', g.source_url) END AS second_try
+           'source_url', g.source_url) END AS second_try,
+       CASE WHEN p.application_id IS NOT NULL THEN json_build_object(
+           'case_number', p.case_number, 'scanned', p.scanned, 'new_plans', p.new_plans,
+           'order_url', p.order_url, 'report_url', p.report_url,
+           'reasons', (SELECT coalesce(json_agg(json_build_object(
+                           'source', r.source, 'reason', r.reason, 'topics', r.topics)
+                           ORDER BY r.position), '[]')
+                       FROM refusal_reasons r WHERE r.application_id = c.id)) END AS appeal
 FROM searchable c
 LEFT JOIN second_tries t ON t.refused_id = c.id
 LEFT JOIN searchable g ON g.id = t.granted_id
+LEFT JOIN appeal_papers p ON p.application_id = c.id
 WHERE c.id = ANY(%(ids)s)
 ORDER BY array_position(%(ids)s, c.id)
 """
@@ -120,8 +132,8 @@ def find_similar(conn, text, lat, lng, km, limit, mode="best", show="all"):
     """In words mode the counts cover every match, and `cases` the best `limit`.
     In meaning and both, the counts and `cases` are those `limit` cases. In best,
     the counts cover only the close matches, which come first in `cases`.
-    `show` is all, refused (fully or in part), or second_try (refused, then
-    granted later at the same spot)."""
+    `show` is all, refused (fully or in part), second_try (refused at first, then
+    granted on appeal or on a later try), or reasons (we know why it was refused)."""
     params = {"text": text, "lat": lat, "lng": lng, "metres": km * 1000,
               "show": show,
               "depth": max(DEPTH, limit) if mode in ("both", "best") else limit}

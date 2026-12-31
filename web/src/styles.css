@@ -141,6 +141,23 @@ main {
 .later { grid-column: 2 / -1; color: var(--granted); font-size: 0.9375rem; font-weight: 600; }
 
 /* Refused and granted versions, one above the other */
+.no-reason { padding: 0 2rem 1.25rem 7.5rem; color: var(--quiet); font-size: 0.9375rem; }
+.reasons { padding: 0 2rem 1.25rem 7.5rem; overflow-wrap: anywhere; font-size: 0.9375rem; }
+.reasons h3, .common h3 { margin: 0 0 0.375rem; font-size: 1rem; }
+.reasons details { margin: 0.375rem 0 1rem; }
+.reasons summary { cursor: pointer; text-decoration: underline; }
+.reasons ol { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.reasons li + li { margin-top: 0.5rem; }
+.reasons a { margin-right: 1rem; }
+.reasons p + p { margin-top: 0.5rem; }
+.changes { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; }
+.changes:empty { display: none; }
+.reasons p + h3, .changes + h3 { margin-top: 1rem; }
+.topics { display: flex; flex-wrap: wrap; gap: 0.375rem; list-style: none; }
+.reasons .topics li { margin: 0; padding: 0.125rem 0.5rem; border: 1px solid var(--ink); font-weight: 600; }
+.common { margin: 0.75rem 0; padding-left: 0.75rem; border-left: 4px solid var(--notice); }
+.common ul { list-style: none; }
+.common span { color: var(--quiet); }
 .second-try { padding: 0 2rem 1.25rem 7.5rem; overflow-wrap: anywhere; font-size: 0.9375rem; }
 .second-try h3 { margin: 0 0 0.5rem; font-size: 1rem; }
 .second-try dl { margin: 0; }
@@ -205,7 +222,7 @@ footer {
   .case-toggle { padding: 0.875rem 1rem; }
   .less-similar { padding: 1.25rem 1rem 0.75rem; }
   .details { padding: 0 1rem 1rem; }
-  .second-try { padding: 0 1rem 1.25rem; }
+  .second-try, .reasons, .no-reason { padding: 0 1rem 1.25rem; }
   footer { padding: 1rem 1rem 2rem; }
 }
 

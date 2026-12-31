@@ -57,3 +57,25 @@ CREATE TABLE IF NOT EXISTS second_tries (
     refused_id  bigint PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
     granted_id  bigint NOT NULL REFERENCES applications (id) ON DELETE CASCADE
 );
+
+-- The official papers of an appeal. Filled by load_reasons.py.
+CREATE TABLE IF NOT EXISTS appeal_papers (
+    application_id  bigint PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
+    case_number     text NOT NULL,
+    outcome         text,             -- from the signed order; null if it doesn't say
+    scanned         boolean NOT NULL, -- the order was read from a picture
+    new_plans       boolean NOT NULL, -- granted after changed plans were sent in
+    order_url       text,
+    report_url      text
+);
+
+-- Why a case was refused, in the official wording.
+CREATE TABLE IF NOT EXISTS refusal_reasons (
+    application_id  bigint NOT NULL REFERENCES appeal_papers (application_id) ON DELETE CASCADE,
+    position        int NOT NULL,
+    source          text NOT NULL,    -- council, final, change or allowed, see main.py
+    reason          text NOT NULL,
+    topics          text[] NOT NULL,  -- plain labels, see reasons.py
+    PRIMARY KEY (application_id, position)
+);
+ALTER TABLE refusal_reasons DROP CONSTRAINT IF EXISTS refusal_reasons_source_check;

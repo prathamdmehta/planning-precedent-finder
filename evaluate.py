@@ -19,6 +19,7 @@ LABELS = Path(__file__).parent / "eval/labels.csv"
 FIELDS = ["query", "authority", "app_number", "relevant"]
 MODES = ["words", "meaning", "both", "best"]
 TOP = 10
+SHOWN = 30  # how many cases the page asks for
 KM = 5
 
 MAYNOOTH, NAAS, NEWBRIDGE = (53.3813, -6.5918), (53.2238, -6.6684), (53.1806, -6.7981)
@@ -54,7 +55,8 @@ def key(query, case):
 
 def top_cases(conn, query, mode):
     lat, lng = QUERIES[query]
-    return find_similar(conn, query, lat, lng, KM, TOP, mode)["cases"]
+    # Ask for as many cases as the page does, since re-ranking depends on it.
+    return find_similar(conn, query, lat, lng, KM, SHOWN, mode)["cases"][:TOP]
 
 
 def read_labels():
@@ -112,7 +114,7 @@ def score(conn):
     shares = {"close matches": [], "all 30 cases": []}
     shown = 0
     for query, (lat, lng) in QUERIES.items():
-        cases = [c for c in find_similar(conn, query, lat, lng, KM, 30, "best")["cases"]
+        cases = [c for c in find_similar(conn, query, lat, lng, KM, SHOWN, "best")["cases"]
                  if key(query, c) in labels]
         close = [c for c in cases if c["close"]]
         shown += len(close)

@@ -10,6 +10,7 @@ from pathlib import Path
 from cleaning import (application_kind, normalise_appeal, normalise_decision,
                       remove_names)
 from database import connect
+from load_reasons import build as build_reasons
 from second_tries import build as build_second_tries
 
 HERE = Path(__file__).parent
@@ -153,6 +154,9 @@ def main():
         for path in paths:
             load(conn, path)
         conn.commit()
+        cases, _, corrected = build_reasons(conn)
+        if cases:
+            print(f"\n{cases:,} cases have appeal papers. They corrected {corrected:,} outcomes.")
         found = build_second_tries(conn)
         conn.commit()
         print(f"\n{found:,} refused cases were granted on a later try.")

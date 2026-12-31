@@ -54,6 +54,24 @@ class SecondTry(BaseModel):
     source_url: str | None
 
 
+class Reason(BaseModel):
+    # council: why the council refused it. final: why the appeal refused it.
+    # change: what the appeal said must change. allowed: why the appeal said yes.
+    source: Literal["council", "final", "change", "allowed"]
+    reason: str
+    topics: list[str]
+
+
+class Appeal(BaseModel):
+    """What the official appeal papers say about a case."""
+    case_number: str
+    scanned: bool  # read from a picture, so it may have small mistakes
+    new_plans: bool
+    order_url: str | None
+    report_url: str | None
+    reasons: list[Reason]
+
+
 class Case(BaseModel):
     id: int
     authority: str
@@ -70,11 +88,12 @@ class Case(BaseModel):
     score: float | None  # from the re-ranker, in best mode only
     close: bool
     second_try: SecondTry | None
+    appeal: Appeal | None
 
 
 class SearchResult(BaseModel):
     mode: Literal["words", "meaning", "both", "best"]
-    show: Literal["all", "refused", "second_try"]
+    show: Literal["all", "refused", "second_try", "reasons"]
     total: int
     granted: int
     refused: int
@@ -92,7 +111,7 @@ def precedents(
     km: Annotated[float, Query(gt=0, le=20)] = 2,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     mode: Literal["words", "meaning", "both", "best"] = "best",
-    show: Literal["all", "refused", "second_try"] = "all",
+    show: Literal["all", "refused", "second_try", "reasons"] = "all",
 ) -> SearchResult:
     """Decided applications near a point that match the text, best match first."""
     if mode != "words" and not has_embeddings(conn):
