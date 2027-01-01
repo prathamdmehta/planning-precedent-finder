@@ -6,16 +6,16 @@ import { PLACES, placeLabel } from "./places.js";
 import Results from "./Results.jsx";
 import SearchForm from "./SearchForm.jsx";
 
-const maynooth = PLACES.find((place) => place.name === "Maynooth");
+const naas = PLACES.find((place) => place.name === "Naas");
 
 export default function App() {
   // `query` is the search being shown. Changing it triggers a new request.
   const [query, setQuery] = useState({
-    text: "two storey extension",
-    place: placeLabel(maynooth),
-    lat: maynooth.lat,
-    lng: maynooth.lng,
-    km: 2,
+    text: "granny flat", // a first search with both grants and refusals
+    place: placeLabel(naas),
+    lat: naas.lat,
+    lng: naas.lng,
+    km: 5,
     mode: "best", // words and meaning; or just "words"
     show: "all", // or "refused", or "second_try" (refused, then granted)
   });

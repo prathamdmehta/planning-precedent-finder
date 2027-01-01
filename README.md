@@ -4,6 +4,8 @@
 
 Describe the work in your own words, such as "turn garage into a room", and pick a place in Ireland. You get the most similar past planning applications nearby, whether each was granted or refused, and how long the council took.
 
+**Try it: [planning-precedent-finder.vercel.app](https://planning-precedent-finder.vercel.app)** (the first search can take a few seconds while the free server wakes up)
+
 ![A search for a granny flat within 5 km of Naas. Ten of 15 close matches were granted. They are listed beside a map.](docs/screenshot.jpg)
 
 It covers about 285,000 decided applications from all 31 councils since 2016.
