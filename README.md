@@ -76,6 +76,16 @@ npm run dev                            # http://localhost:5173
 
 Run the tests with `uv run pytest`.
 
+## Put it online for free
+
+The page, API and AI models run on [Vercel](https://vercel.com), and the database on [Neon](https://neon.com).
+
+1. Make a Neon project in Frankfurt and copy its connection string, with connection pooling off.
+2. Run `uv run publish.py` and paste the string. It sends only what the website needs, so all of Ireland fits in the free 1 GB.
+3. Import this repo in Vercel and add the same string as `DATABASE_URL`. `build.py` and `vercel.json` do the rest.
+
+Every push to GitHub then updates the website. To update the data, run step 2 again.
+
 ## Limits
 
 - **It is not a prediction.** It shows what happened before, not your chance of approval, and withdrawn or incomplete applications are not counted.

@@ -1,6 +1,9 @@
 data/
 .env
+.env.*
+.vercel/
 .venv/
 __pycache__/
+models/
 web/node_modules/
 web/dist/

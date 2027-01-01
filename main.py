@@ -6,10 +6,11 @@ Then open http://127.0.0.1:8000/docs
 """
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
@@ -25,7 +26,8 @@ async def lifespan(app):
     database connections and share them."""
     embed_query("house")
     rerank_scores("house", ["house"])
-    with ConnectionPool(DATABASE_URL, min_size=1, max_size=5, timeout=5,
+    # The free online database sleeps when nobody uses it, so give it time to wake.
+    with ConnectionPool(DATABASE_URL, min_size=1, max_size=5, timeout=20,
                         check=ConnectionPool.check_connection) as pool:
         app.state.pool = pool
         yield
@@ -42,7 +44,10 @@ def get_conn(request: Request):
 
 @app.exception_handler(psycopg.OperationalError)
 def database_down(request, exc):
-    return JSONResponse({"detail": "The database isn't running. Start it with: docker compose up -d"}, status_code=503)
+    detail = ("The database isn't running. Start it with: docker compose up -d"
+              if "@localhost" in DATABASE_URL else
+              "The database isn't answering. Please try again in a minute.")
+    return JSONResponse({"detail": detail}, status_code=503)
 
 
 class SecondTry(BaseModel):
@@ -105,6 +110,7 @@ class SearchResult(BaseModel):
 @app.get("/precedents")
 def precedents(
     conn: Annotated[psycopg.Connection, Depends(get_conn)],
+    response: Response,
     text: Annotated[str, Query(min_length=3, max_length=200)],
     lat: Annotated[float, Query(ge=51, le=56)],
     lng: Annotated[float, Query(ge=-11, le=-5)],
@@ -116,4 +122,12 @@ def precedents(
     """Decided applications near a point that match the text, best match first."""
     if mode != "words" and not has_embeddings(conn):
         raise HTTPException(503, "Search by meaning isn't set up yet. Run: uv run embed.py")
+    # Vercel can reuse the answer to the same search for a day. Browsers can't.
+    response.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
     return find_similar(conn, text, lat, lng, km, limit, mode, show)
+
+
+# The built page. While developing, Vite serves it instead.
+PAGE = Path(__file__).parent / "web/dist"
+if PAGE.exists():
+    app.frontend("/", directory=PAGE)
