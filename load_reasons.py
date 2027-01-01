@@ -96,7 +96,8 @@ def build(conn, folder=FOLDER):
             WHERE p.application_id = a.id AND p.outcome <> a.outcome""").rowcount
         return *cur.execute("""
             SELECT count(*), count(*) FILTER (WHERE EXISTS (
-                SELECT FROM refusal_reasons r WHERE r.application_id = p.application_id))
+                SELECT FROM refusal_reasons r WHERE r.application_id = p.application_id
+                AND r.source IN ('council', 'final')))
             FROM appeal_papers p""").fetchone(), corrected
 
 
@@ -106,7 +107,7 @@ def main():
         conn.execute("SET client_min_messages = warning")
         conn.execute((HERE / "db/schema.sql").read_text(encoding="utf-8"))
         cases, with_reasons, corrected = build(conn)
-        print(f"{cases:,} appealed cases loaded, {with_reasons:,} with reasons.")
+        print(f"{cases:,} appealed cases loaded, {with_reasons:,} with refusal reasons.")
         print(f"{corrected:,} outcomes corrected from the signed order.")
         if corrected:
             build_second_tries(conn)  # it depends on the outcomes

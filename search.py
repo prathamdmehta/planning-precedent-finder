@@ -29,7 +29,8 @@ WHERE ST_DWithin(c.geom, {HERE}, %(metres)s)
                 OR (c.outcome = 'granted'
                     AND EXISTS (SELECT FROM refusal_reasons r WHERE r.application_id = c.id))))
        OR (%(show)s = 'reasons'
-           AND EXISTS (SELECT FROM refusal_reasons r WHERE r.application_id = c.id)))
+           AND EXISTS (SELECT FROM refusal_reasons r WHERE r.application_id = c.id
+                       AND r.source IN ('council', 'final'))))
 """
 HAS_WORDS = f"  AND c.search @@ {WORDS}\n"
 
